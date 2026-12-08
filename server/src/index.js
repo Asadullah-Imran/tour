@@ -21,6 +21,8 @@ const DEFAULT_ITEMS = [
   'Water & Misc',
 ];
 
+let initPromise = null;
+
 export async function seedDefaultItems() {
   const count = await ExpenseItem.countDocuments();
   if (count === 0) {
@@ -30,13 +32,65 @@ export async function seedDefaultItems() {
   }
 }
 
+export async function ensureInitialized() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      await connectDB();
+      await seedDefaultItems();
+    })().catch((err) => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  return initPromise;
+}
+
 export function createApp() {
   const app = express();
-  app.use(cors());
+  const allowedOrigins = new Set(
+    [
+      'https://sree-tour.vercel.app',
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+      process.env.CLIENT_URL,
+    ].filter(Boolean)
+  );
+
+  const corsOptions = {
+    origin(origin, callback) {
+      if (
+        !origin ||
+        allowedOrigins.has(origin) ||
+        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  };
+
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions));
   app.use(express.json());
+
+  app.get('/', (req, res) => {
+    res.json({ ok: true, service: 'tour-money-api' });
+  });
 
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, service: 'tour-money-api' });
+  });
+
+  app.use('/api', async (req, res, next) => {
+    if (req.path === '/health' || req.path.startsWith('/auth')) return next();
+    try {
+      await ensureInitialized();
+      next();
+    } catch (err) {
+      next(err);
+    }
   });
 
   app.use('/api/auth', authRoutes);
@@ -56,13 +110,14 @@ export function createApp() {
   return app;
 }
 
-const PORT = process.env.PORT || 5000;
+const app = createApp();
+export default app;
 
-if (process.env.NODE_ENV !== 'test') {
-  connectDB()
-    .then(async () => {
-      await seedDefaultItems();
-      const app = createApp();
+const PORT = process.env.PORT || 5001;
+
+if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
+  ensureInitialized()
+    .then(() => {
       app.listen(PORT, () => {
         console.log(`Server running on http://localhost:${PORT}`);
       });
