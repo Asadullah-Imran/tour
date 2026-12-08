@@ -1,5 +1,5 @@
 const defaultBase = import.meta.env.PROD
-  ? 'https://tour-lyart-beta.vercel.app/api'
+  ? 'https://tour-rosy.vercel.app/api'
   : '/api';
 const rawBase = (import.meta.env.VITE_API_URL || defaultBase).replace(/\/+$/, '');
 const API_BASE = rawBase.endsWith('/api') ? rawBase : `${rawBase}/api`;
