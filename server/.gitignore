@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Vercel & deployment
+.vercel/
+
+# Logs, test output & OS files
+*.log
+npm-debug.log*
+coverage/
+.DS_Store
