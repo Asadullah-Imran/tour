@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatDate, formatMoney, toInputDate } from '../utils/format';
 import ItemCombobox from '../components/ItemCombobox';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function Expenses({
   expenses,
@@ -27,6 +28,9 @@ export default function Expenses({
   const [splitIds, setSplitIds] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const activeMembers = useMemo(() => members.filter((m) => m.isActive), [members]);
 
@@ -107,10 +111,19 @@ export default function Expenses({
     }
   }
 
-  async function handleDelete(id) {
-    if (!window.confirm('Delete this expense?')) return;
-    await api.delete(`/expenses/${id}`);
-    await onRefresh();
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await api.delete(`/expenses/${deleteTarget._id}`);
+      setDeleteTarget(null);
+      await onRefresh();
+    } catch (err) {
+      setDeleteError(err.message || 'Failed to delete expense.');
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const usedItemNames = useMemo(() => {
@@ -246,7 +259,10 @@ export default function Expenses({
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
-                          onClick={() => handleDelete(exp._id)}
+                          onClick={() => {
+                            setDeleteError('');
+                            setDeleteTarget(exp);
+                          }}
                           className="rounded-lg p-1.5 text-[#7B918B] hover:bg-rose-50 hover:text-rose-600"
                           aria-label="Delete expense"
                         >
@@ -397,6 +413,19 @@ export default function Expenses({
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Expense?"
+        message={
+          deleteTarget
+            ? `Remove "${deleteTarget.item}" (${formatMoney(deleteTarget.amount)})? This will recalculate everyone's balance.`
+            : ''
+        }
+        loading={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatDate, formatMoney, toInputDate } from '../utils/format';
 import { getAvatarStyle, getInitials } from '../utils/theme';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function Members({
   summary,
@@ -32,6 +33,11 @@ export default function Members({
   const [cashDate, setCashDate] = useState(toInputDate());
   const [cashError, setCashError] = useState('');
   const [savingCash, setSavingCash] = useState(false);
+
+  // Delete confirmation popup
+  const [deleteDialog, setDeleteDialog] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const balances = summary?.memberBalances || [];
 
@@ -85,10 +91,15 @@ export default function Members({
     }
   }
 
-  async function handleDeleteMember(m) {
-    if (!window.confirm(`Remove ${m.name} and their contributions?`)) return;
-    await api.delete(`/members/${m._id}`);
-    await onRefresh();
+  function requestDeleteMember(m) {
+    setDeleteError('');
+    setDeleteDialog({
+      type: 'member',
+      item: m,
+      title: `Remove ${m.name}?`,
+      message: `This will remove ${m.name} and delete all of their cash contributions.`,
+      confirmLabel: 'Remove',
+    });
   }
 
   function openAddCash(preselectMemberId = '') {
@@ -136,10 +147,34 @@ export default function Members({
     }
   }
 
-  async function handleDeleteCash(id) {
-    if (!window.confirm('Delete this cash contribution?')) return;
-    await api.delete(`/contributions/${id}`);
-    await onRefresh();
+  function requestDeleteCash(c, memberName) {
+    setDeleteError('');
+    setDeleteDialog({
+      type: 'cash',
+      item: c,
+      title: 'Delete Cash Contribution?',
+      message: `Remove +${formatMoney(c.amount)} from ${memberName}? Cash left with manager will update immediately.`,
+      confirmLabel: 'Delete',
+    });
+  }
+
+  async function confirmDelete() {
+    if (!deleteDialog) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      if (deleteDialog.type === 'member') {
+        await api.delete(`/members/${deleteDialog.item._id}`);
+      } else {
+        await api.delete(`/contributions/${deleteDialog.item._id}`);
+      }
+      setDeleteDialog(null);
+      await onRefresh();
+    } catch (err) {
+      setDeleteError(err.message || 'Delete failed. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -282,7 +317,7 @@ export default function Members({
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
                           <button
-                            onClick={() => handleDeleteMember(m)}
+                            onClick={() => requestDeleteMember(m)}
                             className="rounded-lg p-1.5 text-[#526A64] hover:bg-rose-50 hover:text-rose-600"
                             aria-label="Delete member"
                           >
@@ -323,7 +358,7 @@ export default function Members({
                                   <Pencil className="h-3 w-3" />
                                 </button>
                                 <button
-                                  onClick={() => handleDeleteCash(c._id)}
+                                  onClick={() => requestDeleteCash(c, m.name)}
                                   className="rounded p-1 text-[#7B918B] hover:text-rose-600"
                                 >
                                   <Trash2 className="h-3 w-3" />
@@ -501,6 +536,16 @@ export default function Members({
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(deleteDialog)}
+        title={deleteDialog?.title || ''}
+        message={deleteDialog?.message || ''}
+        confirmLabel={deleteDialog?.confirmLabel || 'Delete'}
+        loading={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteDialog(null)}
+      />
     </div>
   );
 }
