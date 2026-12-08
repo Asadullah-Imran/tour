@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import Expense from '../models/Expense.js';
 import ExpenseItem from '../models/ExpenseItem.js';
-import Member from '../models/Member.js';
 import { requireManager } from '../middleware/auth.js';
 
 const router = Router();
@@ -46,18 +45,13 @@ router.post('/', requireManager, async (req, res, next) => {
     const numAmount = Number(req.body?.amount);
     const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
     const date = req.body?.date ? new Date(req.body.date) : new Date();
-    let splitAmong = Array.isArray(req.body?.splitAmong) ? req.body.splitAmong : [];
+    const splitAmong = Array.isArray(req.body?.splitAmong) ? req.body.splitAmong : [];
 
     if (!rawItem) {
       return res.status(400).json({ error: 'Expense item is required.' });
     }
     if (!Number.isFinite(numAmount) || numAmount <= 0) {
       return res.status(400).json({ error: 'Amount must be greater than 0.' });
-    }
-
-    if (splitAmong.length === 0) {
-      const activeMembers = await Member.find({ isActive: true }).select('_id').lean();
-      splitAmong = activeMembers.map((m) => m._id);
     }
 
     const canonicalItem = await ensureExpenseItem(rawItem);
@@ -100,12 +94,7 @@ router.put('/:id', requireManager, async (req, res, next) => {
       updates.date = new Date(req.body.date);
     }
     if (Array.isArray(req.body?.splitAmong)) {
-      if (req.body.splitAmong.length === 0) {
-        const activeMembers = await Member.find({ isActive: true }).select('_id').lean();
-        updates.splitAmong = activeMembers.map((m) => m._id);
-      } else {
-        updates.splitAmong = req.body.splitAmong;
-      }
+      updates.splitAmong = req.body.splitAmong;
     }
 
     const updated = await Expense.findByIdAndUpdate(req.params.id, updates, {

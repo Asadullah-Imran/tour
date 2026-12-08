@@ -46,6 +46,16 @@ function TourApp() {
     loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') {
+        loadAll();
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [loadAll]);
+
   function handleQuickAddExpense() {
     setActiveTab('expenses');
     setExpenseModalOpen(true);

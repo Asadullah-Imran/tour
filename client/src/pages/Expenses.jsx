@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -29,6 +29,22 @@ export default function Expenses({
   const [error, setError] = useState('');
 
   const activeMembers = useMemo(() => members.filter((m) => m.isActive), [members]);
+
+  useEffect(() => {
+    if (!modalOpen) {
+      setEditing(null);
+      return;
+    }
+    if (!editing) {
+      setItem('');
+      setAmount('');
+      setNote('');
+      setDate(toInputDate());
+      setCustomSplit(false);
+      setSplitIds(activeMembers.map((m) => m._id));
+      setError('');
+    }
+  }, [modalOpen, editing, activeMembers]);
 
   function openAdd() {
     setEditing(null);

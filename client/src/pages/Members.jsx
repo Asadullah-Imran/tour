@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2, UserPlus, Wallet, X } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -34,6 +34,20 @@ export default function Members({
   const [savingCash, setSavingCash] = useState(false);
 
   const balances = summary?.memberBalances || [];
+
+  useEffect(() => {
+    if (!cashModalOpen) {
+      setEditingCash(null);
+      return;
+    }
+    if (!editingCash) {
+      setCashMemberId((prev) => prev || members[0]?._id || '');
+      setCashAmount('');
+      setCashNote('');
+      setCashDate(toInputDate());
+      setCashError('');
+    }
+  }, [cashModalOpen, editingCash, members]);
 
   function openAddMember() {
     setEditingMember(null);
